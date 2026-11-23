@@ -33,7 +33,7 @@
 #include <BLE2902.h>          // NimBLE (ESP32-C5) adds this descriptor automatically
 #endif
 
-#define FW_VERSION "0.7.3"
+#define FW_VERSION "0.7.4"
 // Releases: bump FW_VERSION, Sketch > Export Compiled Binary, publish the .bin
 // and version.json in the GaugeTachFirmware repo (see its README).
 // Tools > Partition Scheme must stay "8M with spiffs (3MB APP/1.5MB SPIFFS)":
@@ -944,7 +944,7 @@ void pollSerial() {
 void printMonitor() {
   static uint32_t lastMs = 0, lastIsr = 0;
   uint32_t nowMs = millis();
-  if (!monitorOn || nowMs - lastMs < 250) return;
+  if (!monitorOn || parked || nowMs - lastMs < 250) return;   // quiet while parked
   uint32_t isr = tachIsrCount;
   uint32_t edgesPerSec = isr >= lastIsr ? (uint32_t)((isr - lastIsr) * 1000UL / (nowMs - lastMs)) : 0;  // 0 just after 'tach reset'
   lastMs = nowMs; lastIsr = isr;
@@ -1059,14 +1059,31 @@ class OtaDataCB : public BLECharacteristicCallbacks {
   }
 };
 
+BLEServer*    bleServer = nullptr;
+volatile bool bleQuiet  = false;   // parking: radio off to save the supercap
+
 class GaugeServerCB : public BLEServerCallbacks {
   void onConnect(BLEServer*) override    { bleConnected = true; }
   void onDisconnect(BLEServer*) override {
     bleConnected = false;
     otaAbortIfRunning();
-    BLEDevice::startAdvertising();
+    if (!bleQuiet) BLEDevice::startAdvertising();
   }
 };
+
+// Ignition off: stop advertising and drop the phone, so the supercap's
+// energy goes into parking the needle instead of the radio.
+void bleQuietOn() {
+  bleQuiet = true;
+  BLEDevice::getAdvertising()->stop();
+  if (bleConnected && bleServer) bleServer->disconnect(bleServer->getConnId());
+}
+
+void bleQuietOff() {
+  if (!bleQuiet) return;
+  bleQuiet = false;
+  BLEDevice::startAdvertising();
+}
 
 class GaugeCmdCB : public BLECharacteristicCallbacks {
   void onWrite(BLECharacteristic* c) override {
@@ -1138,7 +1155,7 @@ void bleStatusTask(void*) {
   char b[360];
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(100));
-    if (!bleConnected || !statusChar) continue;
+    if (!bleConnected || !statusChar || bleQuiet) continue;
     unsigned otaPct = otaSize ? (unsigned)((uint64_t)otaRecv * 100 / otaSize) : 0;
     int n = snprintf(b, sizeof(b),
       "{\"rpm\":%.0f,\"raw\":%.0f,\"needle\":%.2f,\"target\":%.2f,\"homed\":%u,\"busy\":%u,"
@@ -1161,6 +1178,7 @@ void bleBegin() {
   BLEDevice::init(bleName);
   BLEDevice::setMTU(517);
   BLEServer* srv = BLEDevice::createServer();
+  bleServer = srv;
   srv->setCallbacks(new GaugeServerCB());
   BLEService* svc = srv->createService(GAUGE_SVC_UUID);
 
@@ -1203,47 +1221,53 @@ void pollBle() {
 //  0 V with it off. The supercap keeps the gauge alive for a few seconds,
 //  long enough to drive the needle home and switch the coils off.
 //
-//  Parks when D9 has been LOW for 100 ms AND either no spark has arrived
-//  for 100 ms (a real key-off: instant) OR D9 has stayed LOW for 1.5 s
-//  (ignition sense off but the coil still firing, e.g. on a test stand).
-//  The spark check avoids a false park when battery sag while cranking pulls
-//  the 2.2k / 560 divider below the logic threshold. With the improved
-//  divider (10k / 4.7k + Schottky clamp to 3.3 V), D9 stays solidly HIGH
-//  down to about 8 V, so that can't happen.
+//  Parks as soon as D9 has been LOW for 100 ms, sparks or not. The supercap
+//  only lasts a couple of seconds, so every bit of it goes to the needle:
+//  the park move runs at twice the normal speed and acceleration, and the
+//  radio and serial readout go quiet. Lost steps on that fast move don't
+//  matter: once the supercap runs out, the next key-on is a full power-up,
+//  which homes against the stop anyway; a quick key-on before then re-homes.
+//
+//  Needs the improved divider (10k / 4.7k + Schottky clamp to 3.3 V), which
+//  keeps D9 solidly HIGH down to about 8 V. On the older 2.2k / 560 divider,
+//  battery sag while cranking (or a low battery while running) can pull D9
+//  below the logic threshold and park the needle until the voltage recovers.
 // ------------------------------------------------------------------
 constexpr uint32_t IGN_OFF_MS      = 100;   // D9 low this long = key off
 constexpr uint32_t IGN_ON_MS       = 300;   // D9 high this long = key back on
-constexpr uint32_t IGN_QUIET_US    = 100000;// no spark for 100 ms
-constexpr uint32_t IGN_FORCE_MS    = 1500;  // or D9 off this long, sparks or not
 constexpr uint32_t PARK_TIMEOUT_MS = 4000;  // coils off by now, no matter what
 
 uint32_t parkStartMs = 0;
 bool     parkCoilsOff = false;
 
 void parkNeedle() {
+  Serial.println(F("Ignition off: parking needle."));
+  bleQuietOn();
   parked = true;
   parkCoilsOff = false;
   parkStartMs = millis();
   simRpm = -1;
   manualHold = false;
-  setTarget(0);                                  // at the normal speed / accel (no lost steps)
-  Serial.println(F("Ignition off: parking needle."));
+  homed = false;                                 // fast move may lose steps: re-home next time
+  setLimits(fminf(cfg.maxSpeedDps * 2.0f, 800.0f), fminf(cfg.accelDps2 * 2.0f, 6000.0f));
+  setTarget(0);
 }
 
 void unparkNeedle() {
-  bool lostTrack = parkCoilsOff && !homed;
-  coilsEnabled = true;                           // same coil phase as when switched off,
-  parked = false;                                // so the needle doesn't move
+  useGaugeLimits();
+  coilsEnabled = true;
+  parked = false;
   parkCoilsOff = false;
+  bleQuietOff();
   Serial.println(F("Ignition on."));
-  if (lostTrack) homeNeedle();
+  if (!homed) homeNeedle();                      // key back on before the supercap ran out
 }
 
 void ignitionUpdate() {
-  static uint32_t lastHighMs = 0, lastLowMs = 0, offSinceMs = 0;
+  static uint32_t lastHighMs = 0, lastLowMs = 0;
   uint32_t now = millis();
   if (digitalRead(PIN_IGN) == HIGH) lastHighMs = now; else lastLowMs = now;
-  if (ignOn  && now - lastHighMs >= IGN_OFF_MS) { ignOn = false; offSinceMs = now; }
+  if (ignOn  && now - lastHighMs >= IGN_OFF_MS) ignOn = false;
   if (!ignOn && now - lastLowMs  >= IGN_ON_MS)  ignOn = true;
 
   if (!cfg.ignSense) {                           // feature switched off in the app
@@ -1252,9 +1276,7 @@ void ignitionUpdate() {
   }
 
   if (!parked) {
-    bool sparkQuiet = (uint32_t)(micros() - t_lastUs) > IGN_QUIET_US;
-    bool offLong    = !ignOn && now - offSinceMs >= IGN_FORCE_MS;
-    if (!ignOn && (sparkQuiet || offLong) && homed && !busy && otaState == 0) parkNeedle();
+    if (!ignOn && homed && !busy && otaState == 0) parkNeedle();
     return;
   }
 
