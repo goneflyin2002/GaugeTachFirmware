@@ -33,7 +33,7 @@
 #include <BLE2902.h>          // NimBLE (ESP32-C5) adds this descriptor automatically
 #endif
 
-#define FW_VERSION "0.7.4"
+#define FW_VERSION "0.7.5"
 // Releases: bump FW_VERSION, Sketch > Export Compiled Binary, publish the .bin
 // and version.json in the GaugeTachFirmware repo (see its README).
 // Tools > Partition Scheme must stay "8M with spiffs (3MB APP/1.5MB SPIFFS)":
@@ -826,7 +826,7 @@ void handleSet(const char* key, float v) {
   }
   else if (!strcmp(key, "max"))       { cfg.calN = 2; cfg.calVal[0] = 0; cfg.calDeg[0] = 0;
                                         cfg.calVal[1] = v; cfg.calDeg[1] = cfg.sweepDeg; }
-  else if (!strcmp(key, "ppr"))       cfg.pulsesPerRev  = constrain(v, 0.25f, 16.0f);
+  else if (!strcmp(key, "ppr"))       cfg.pulsesPerRev  = constrain(v, 0.25f, 64.0f);  // up to 64: alternator W terminal
   else if (!strcmp(key, "maxrpm"))    cfg.maxInputRpm   = constrain(v, 1000.0f, 20000.0f);
   else if (!strcmp(key, "filter"))    cfg.filterMs      = constrain(v, 0.0f, 2000.0f);
   else if (!strcmp(key, "speed"))     cfg.maxSpeedDps   = constrain(v, 10.0f, 1000.0f);

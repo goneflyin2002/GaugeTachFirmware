@@ -41,6 +41,7 @@ Where to connect:
 |---|---|
 | Points, Pertronix or other coil-driving module | **Coil negative (–)** |
 | MSD / capacitive discharge box | The box's **tach output** terminal. Never coil – on an MSD. |
+| Diesel (no ignition) | The alternator's **W** (tach / AC tap) terminal. See below. |
 
 The signal always goes through the optocoupler. Coil negative spikes to
 several hundred volts, so it must **never** connect directly to the board.
@@ -64,6 +65,17 @@ several hundred volts, so it must **never** connect directly to the board.
  Fit the pull-up and capacitor right at the D10 pin. No series resistor
  between the PC817 and D10: it would stop the pin being pulled cleanly low.
 ```
+
+**Diesel, alternator W terminal:** the W terminal gives one pulse per
+alternator pole pair, and the alternator turns faster than the engine. So:
+
+  pulses per engine rev = pole pairs × (crank pulley ⌀ ÷ alternator pulley ⌀)
+
+Most alternators have 6 pole pairs (12 poles); with a 2.5 : 1 pulley ratio
+that's 15. Set it in **Setup → Pulses per revolution** (0.25–64, 2 decimals),
+then fine-tune against a handheld tach until the readings agree. The W signal
+goes through the same optocoupler input. Check it with `tach widths`: real
+pulses should be well above 5 µs.
 
 - Use a **shielded or twisted pair** for the tach wire, and route it **away
   from the plug leads and the coil's high-tension lead**.
