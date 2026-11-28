@@ -5,7 +5,7 @@ Bluetooth. The first gauge is a 0–7000 RPM tachometer with a 345° sweep for a
 Cobra; the same firmware and app are meant to grow into a universal gauge kit.
 
 - **App:** [GaugeTachApp](https://github.com/goneflyin2002/GaugeTachApp) (Flutter, Android)
-- **Current version:** 0.7.5 (source; the released .bin is still 0.7.4 until it's exported)
+- **Current version:** 0.7.5
 - **Installing in a car:** see [INSTALL.md](INSTALL.md)
 
 ---
