@@ -7,6 +7,7 @@ Cobra; the same firmware and app are meant to grow into a universal gauge kit.
 - **App:** [GaugeTachApp](https://github.com/goneflyin2002/GaugeTachApp) (Flutter, Android)
 - **Current version:** 0.7.5
 - **Installing in a car:** see [INSTALL.md](INSTALL.md)
+- **User's manual:** [docs/GaugeTach_User_Manual.docx](docs/GaugeTach_User_Manual.docx) (installation, fitting the needle, using the app)
 
 ---
 
