@@ -5,7 +5,7 @@ Bluetooth. The first gauge is a 0–7000 RPM tachometer with a 345° sweep for a
 Cobra; the same firmware and app are meant to grow into a universal gauge kit.
 
 - **App:** [GaugeTachApp](https://github.com/goneflyin2002/GaugeTachApp) (Flutter, Android)
-- **Current version:** 0.7.5
+- **Current version:** 0.7.6 (source; the released .bin is 0.7.5 until it's exported)
 - **Installing in a car:** see [INSTALL.md](INSTALL.md)
 - **User's manual:** [PDF](docs/GaugeTach_User_Manual.pdf) (installation, fitting the needle, using the app); Word source in [docs/](docs/GaugeTach_User_Manual.docx)
 
@@ -157,6 +157,7 @@ The first OTA-capable firmware (0.5.0) has to be flashed over USB once.
 
 | Version | Summary |
 |---|---|
+| 0.7.6 | "Sweep at power-up" also runs at key-on when the supercap kept the gauge running since key-off (it only ran on a cold boot). |
 | 0.7.5 | Pulses per revolution up to 64 (was 16), for an alternator W terminal on diesels. |
 | 0.7.4 | Parks 0.1 s after ignition-off (needs the 10k / 4.7k D9 divider), at 2x needle speed, with Bluetooth and serial switched off during the park to stretch the supercap. Quick key-on re-homes. |
 | 0.7.3 | Parks the needle 1.5 s after ignition-off even if the coil keeps firing (test stands). Start-up learning requires the first intervals to agree, so a missed first spark can't set a half-RPM baseline. Signal quality (Good / Noisy / Bad) for the app; fixes the edges/s spike after `tach reset`. |

@@ -33,7 +33,7 @@
 #include <BLE2902.h>          // NimBLE (ESP32-C5) adds this descriptor automatically
 #endif
 
-#define FW_VERSION "0.7.5"
+#define FW_VERSION "0.7.6"
 // Releases: bump FW_VERSION, Sketch > Export Compiled Binary, publish the .bin
 // and version.json in the GaugeTachFirmware repo (see its README).
 // Tools > Partition Scheme must stay "8M with spiffs (3MB APP/1.5MB SPIFFS)":
@@ -1261,6 +1261,9 @@ void unparkNeedle() {
   bleQuietOff();
   Serial.println(F("Ignition on."));
   if (!homed) homeNeedle();                      // key back on before the supercap ran out
+  // The supercap can keep the board running for many seconds after key-off,
+  // so a key-on often isn't a fresh boot: do the power-up sweep here too.
+  if (cfg.wakeSweep) wakeSweep();
 }
 
 void ignitionUpdate() {
