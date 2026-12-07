@@ -2,5 +2,5 @@
   "version": "0.7.6",
   "url": "https://raw.githubusercontent.com/goneflyin2002/GaugeTachFirmware/main/releases/GaugeTach_v0.7.6.bin",
   "size": 829072,
-  "notes": "Key back on quickly. The gauge re-homes…"
+  "notes": "Sweep at power-up now also runs at key-on when the gauge stayed powered by the supercap since key-off."
 }
