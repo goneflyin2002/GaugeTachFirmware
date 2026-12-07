@@ -1,6 +1,6 @@
 {
-  "version": "0.7.5",
-  "url": "https://raw.githubusercontent.com/goneflyin2002/GaugeTachFirmware/main/releases/GaugeTach_v0.7.5.bin",
-  "size": 845472,
-  "notes": "Pulses per revolution up to 64 (alternator W terminal on diesels)."
+  "version": "0.7.6",
+  "url": "https://raw.githubusercontent.com/goneflyin2002/GaugeTachFirmware/main/releases/GaugeTach_v0.7.6.bin",
+  "size": 829072,
+  "notes": "Key back on quickly. The gauge re-homes…"
 }
